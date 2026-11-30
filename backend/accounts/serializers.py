@@ -138,4 +138,9 @@ class OrganizationInvitationSerializer(serializers.ModelSerializer):
 
         read_only_fields = fields
 
+
+class OrganizationMemberSearchSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = User
+        fields = ["id", "username", "email"]
    

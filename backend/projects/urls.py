@@ -3,9 +3,10 @@ from django.urls import path
 from .views import (
     ProjectCreateView,
     MyProjectsView,
+    ProjectDetailView,
     ProjectMemberManagementView,
     ProjectMemberRoleUpdateView,
-ProjectMemberRemoveView,
+    ProjectMemberRemoveView,
 )
 urlpatterns = [
     path(
@@ -34,5 +35,10 @@ path(
     '<int:project_id>/members/<int:membership_id>/remove/',
     ProjectMemberRemoveView.as_view(),
     name='project-member-remove'
+),
+path(
+    'projects/<int:project_id>/',
+    ProjectDetailView.as_view(),
+    name='project-detail'
 ),
 ]

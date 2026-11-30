@@ -14,6 +14,8 @@ import RegisterPage from './pages/RegisterPage';
 import TeamMembers from './pages/TeamLead/TeamMembers';
 import CreateEmployee from './pages/TeamLead/CreateEmployee';
 import WorkspaceDashboard from './pages/dashboard/WorkspaceDashboard';
+import ProjectDetails from './pages/projects/ProjectDetails';
+
 function App() {
 
      const { user } =useAuth()
@@ -30,6 +32,7 @@ function App() {
     element={<WorkspaceDashboard />}
 /> */}
 <Route index element={<WorkspaceDashboard />} />
+<Route path="projects/:id" element={<ProjectDetails />} />
 {/* <Route path="workspace" element={<WorkspaceDashboard />} />
     <Route index element={
      user?.role === "EMPLOYEE" ?

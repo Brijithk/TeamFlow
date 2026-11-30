@@ -7,6 +7,7 @@ from .views import (
     OrganizationInviteView,
     AcceptOrganizationInvitationView
 )
+from .views import OrganizationMemberSearchView
 urlpatterns = [
     path('register/', RegisterAPIView.as_view(), name='register'),
     path('csrf/',csrf_token_view ,name='csrf'),
@@ -35,4 +36,9 @@ urlpatterns = [
         AcceptOrganizationInvitationView.as_view(),
         name='accept-organization-invitation'
     ),
+    path(
+    "organization-members/search/",
+    OrganizationMemberSearchView.as_view(),
+    name="organization-member-search",
+),
 ]

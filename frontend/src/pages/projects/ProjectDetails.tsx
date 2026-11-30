@@ -1,0 +1,261 @@
+import { useEffect, useState } from "react";
+import { useParams, useNavigate } from "react-router-dom";
+import { ArrowLeft, FolderKanban, Users } from "lucide-react";
+import { addProjectMember } from "../../services/projectService";
+import { getProjectDetails } from "../../services/projectService";
+import type { Project } from "../../types/project";
+import { getProjectMembers } from "../../services/projectService";
+
+import "./ProjectDetails.css";
+import {
+  searchOrganizationMembers
+} from "../../services/projectService";
+
+import type {
+  ProjectMember,
+  OrganizationMember,
+} from "../../services/projectService";
+const ProjectDetails = () => {
+  const { id } = useParams();
+  const navigate = useNavigate();
+   const [userId, setUserId] = useState("");
+const [addingMember, setAddingMember] = useState(false);
+const [memberMessage, setMemberMessage] = useState("");
+  const [project, setProject] = useState<Project | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const [members, setMembers] = useState<ProjectMember[]>([]);
+  const [searchTerm, setSearchTerm] = useState("");
+const [searchResults, setSearchResults] = useState<OrganizationMember[]>([]);
+const [selectedUserId, setSelectedUserId] = useState<number | null>(null);
+const [searching, setSearching] = useState(false);
+const [membersLoading, setMembersLoading] = useState(true);
+   const handleAddMember = async (e: React.FormEvent) => {
+  e.preventDefault();
+
+  if (!id || !selectedUserId) return;
+
+  try {
+    setAddingMember(true);
+    setMemberMessage("");
+
+    await addProjectMember(Number(id), selectedUserId);
+
+    const updatedMembers = await getProjectMembers(Number(id));
+    setMembers(updatedMembers);
+
+    setSearchTerm("");
+    setSelectedUserId(null);
+    setSearchResults([]);
+
+    setMemberMessage("Member added successfully!");
+  } catch (error) {
+    console.error("Unable to add member:", error);
+    setMemberMessage("Unable to add member. Check whether this user is already a project member.");
+  } finally {
+    setAddingMember(false);
+  }
+};
+useEffect(() => {
+  if (searchTerm.trim().length < 2) {
+    setSearchResults([]);
+    return;
+  }
+
+  let cancelled = false;
+
+  const timer = setTimeout(async () => {
+    try {
+      setSearching(true);
+
+      const results = await searchOrganizationMembers(searchTerm);
+     console.log("Search API response:", results);
+console.log("Is response an array:", Array.isArray(results));
+      if (!cancelled) {
+        setSearchResults(results);
+      }
+    } catch (error) {
+      console.error("User search failed:", error);
+
+      if (!cancelled) {
+        setSearchResults([]);
+      }
+    } finally {
+      if (!cancelled) {
+        setSearching(false);
+      }
+    }
+  }, 300);
+
+  return () => {
+    cancelled = true;
+    clearTimeout(timer);
+  };
+}, [searchTerm]);
+  useEffect(() => {
+    const loadProject = async () => {
+      try {
+        if (!id) {
+          setError("Invalid project ID.");
+          return;
+        }
+
+        const data = await getProjectDetails(Number(id));
+        const membersData = await getProjectMembers(Number(id));
+
+setProject(data);
+setMembers(membersData);
+     
+      } catch (err) {
+        console.error("Unable to load project:", err);
+        setError("Unable to load project details.");
+      } finally {
+        setLoading(false);
+          setMembersLoading(false);
+      }
+    };
+
+    loadProject();
+  }, [id]);
+
+  if (loading) {
+    return <div className="project-details-page">Loading project...</div>;
+  }
+
+  if (error || !project) {
+    return (
+      <div className="project-details-page">
+        <p>{error || "Project not found."}</p>
+        <button onClick={() => navigate("/dashboard")}>
+          Back to Dashboard
+        </button>
+      </div>
+    );
+  }
+
+  return (
+    <div className="project-details-page">
+      <button
+        className="project-back-btn"
+        onClick={() => navigate("/dashboard")}
+      >
+        <ArrowLeft size={18} />
+        Back to Projects
+      </button>
+
+      <div className="project-details-header">
+        <div className="project-details-icon">
+          <FolderKanban size={28} />
+        </div>
+
+        <div>
+          <span className="project-details-key">{project.key}</span>
+          <h1>{project.name}</h1>
+          <p>{project.description || "No description provided."}</p>
+        </div>
+      </div>
+
+      <div className="project-details-info">
+        <div>
+          <span>Status</span>
+          <strong>{project.status.replace(/_/g, " ")}</strong>
+        </div>
+
+        <div>
+          <span>Your Role</span>
+          <strong>{project.role}</strong>
+        </div>
+      </div>
+
+
+<section className="project-team-section">
+  <div className="project-team-heading">
+    <div>
+      <h2>
+        <Users size={20} />
+        Team Members
+      </h2>
+      <p>{members.length} members in this project</p>
+    </div>
+  </div>
+
+  {project?.role === "MANAGER" && (
+    <form onSubmit={handleAddMember} className="add-member-form">
+      <input
+        type="text"
+        placeholder="Search by username or email..."
+        value={searchTerm}
+        onChange={(e) => {
+          setSearchTerm(e.target.value);
+          setSelectedUserId(null);
+        }}
+      />
+
+      {searching && <p>Searching...</p>}
+
+      {searchResults.length > 0 && (
+        
+        <div className="search-results">
+          <p>Search results found: {searchResults.length}</p>
+          {searchResults.map((user) => (
+            <button
+              type="button"
+              key={user.id}
+              onClick={() => {
+                setSelectedUserId(user.id);
+                setSearchTerm(user.username);
+                setSearchResults([]);
+              }}
+            >
+              <strong>{user.username}</strong>
+              <span>{user.email}</span>
+            </button>
+          ))}
+        </div>
+      )}
+   <p>
+  Selected User ID: {selectedUserId ?? "No user selected"}
+</p>
+      <button
+        type="submit"
+        disabled={addingMember || !selectedUserId}
+      >
+        {addingMember ? "Adding..." : "Add Member"}
+      </button>
+
+      {memberMessage && <p>{memberMessage}</p>}
+    </form>
+  )}
+
+  {membersLoading ? (
+    <p>Loading team members...</p>
+  ) : members.length === 0 ? (
+    <p>No team members found.</p>
+  ) : (
+    <div className="project-members-list">
+      {members.map((member) => (
+        <div className="project-member-card" key={member.id}>
+          <div className="project-member-avatar">
+            {member.username.charAt(0).toUpperCase()}
+          </div>
+
+          <div className="project-member-info">
+            <strong>{member.username}</strong>
+            <span>{member.email}</span>
+          </div>
+
+          <span className="project-member-role">
+            {member.role.replace(/_/g, " ")}
+          </span>
+        </div>
+      ))}
+    </div>
+  )}
+</section>
+
+
+    </div>
+  );
+};
+
+export default ProjectDetails;

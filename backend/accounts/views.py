@@ -24,7 +24,8 @@ from .models import (
     OrganizationInvitation
 )
 from django.utils.text import slugify
-
+from django.contrib.auth import get_user_model
+from accounts.serializers import OrganizationMemberSearchSerializer
 class RegisterAPIView(generics.CreateAPIView):
     serializer_class = RegisterSerializer
     permission_classes = [AllowAny]
@@ -281,4 +282,31 @@ class AcceptOrganizationInvitationView(APIView):
         )
 
 
+class OrganizationMemberSearchView(APIView):
+    permission_classes = [IsAuthenticated]
 
+    def get(self, request):
+        search = request.query_params.get("search", "").strip()
+
+        if not search:
+            return Response([])
+
+        organization_ids = OrganizationMembership.objects.filter(
+            user=request.user
+        ).values_list("organization_id", flat=True)
+
+        users = get_user_model().objects.filter(
+            organization_memberships__organization_id__in=organization_ids
+        ).filter(
+            username__icontains=search
+        ) | get_user_model().objects.filter(
+            organization_memberships__organization_id__in=organization_ids,
+            email__icontains=search
+        )
+
+        users = users.exclude(id=request.user.id).distinct()[:10]
+        print("Search term:", search)
+        print("Organization IDs:", list(organization_ids))
+        print("Matching users:", list(users.values("id", "username", "email")))
+        serializer = OrganizationMemberSearchSerializer(users, many=True)
+        return Response(serializer.data)

@@ -27,3 +27,57 @@ export const createProject = async (
 
   return response.data;
 };
+
+export const getProjectDetails = async (projectId: number) => {
+  const response = await api.get<Project>(
+    `/api/projects/${projectId}/`
+  );
+
+  return response.data;
+};
+
+export interface ProjectMember {
+  id: number;
+  project: number;
+  user: number;
+  username: string;
+  email: string;
+  role: "MANAGER" | "MEMBER" | "REVIEWER";
+  joined_at: string;
+}
+
+export const getProjectMembers = async (projectId: number) => {
+  const response = await api.get<ProjectMember[]>(
+    `/api/projects/${projectId}/members/`
+  );
+
+  return response.data;
+};
+
+export const addProjectMember = async (
+  projectId: number,
+  userId: number
+) => {
+  const response = await api.post(
+    `/api/projects/${projectId}/members/`,
+    {
+      user: userId,
+    }
+  );
+
+  return response.data;
+};
+
+export interface OrganizationMember {
+  id: number;
+  username: string;
+  email: string;
+}
+
+export const searchOrganizationMembers = async (search: string) => {
+  const response = await api.get<OrganizationMember[]>(
+    `/api/accounts/organization-members/search/?search=${encodeURIComponent(search)}`
+  );
+
+  return response.data;
+};

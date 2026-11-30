@@ -239,7 +239,7 @@ setOrganizations(data);
 
           <button
             type="button"
-            onClick={() => navigate("/projects")}
+            onClick={() => navigate("/dashboard/projects")}
             className="wd-link-btn"
           >
             View all
@@ -295,7 +295,7 @@ setOrganizations(data);
             {projects.map((project) => (
               <article
                 key={project.id}
-                onClick={() => navigate(`/projects/${project.id}`)}
+                onClick={() => navigate(`/dashboard/projects/${project.id}`)}
                 className="wd-project-card"
               >
                 <div className="wd-project-top">

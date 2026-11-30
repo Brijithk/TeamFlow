@@ -2,60 +2,96 @@ import React, { useState } from "react";
 import { useNavigate } from "react-router";
 import { createEmployee } from "../../services/authService";
 import "./CreateEmployee.css";
-
+import { useEffect } from "react";
+import { getMyOrganizations, inviteOrganizationMember } from "../../services/organizationService";
 const CreateEmployee: React.FC = () => {
-  const [username, setUsername] = useState<string>("");
-  const [email, setEmail] = useState<string>("");
-  const [password, setPassword] = useState<string>("");
-  const [confirmPassword, setConfirmPassword] = useState<string>("");
-  const [error, setError] = useState<string>("");
-  const [success, setSuccess] = useState<string>("");
-  const [loading, setLoading] = useState<boolean>(false);
+  const [email, setEmail] = useState("");
+  const [organizationId, setOrganizationId] = useState<number | null>(null);
+  const [error, setError] = useState("");
+  const [success, setSuccess] = useState("");
+  const [loading, setLoading] = useState(false);
+  const [pageLoading, setPageLoading] = useState(true);
 
   const navigate = useNavigate();
 
-  const handleCreateEmployee = async () => {
+  useEffect(() => {
+    const fetchOrganization = async () => {
+      try {
+        const organizations = await getMyOrganizations();
+
+        if (organizations.length > 0) {
+          setOrganizationId(organizations[0].id);
+        } else {
+          setError("No organization found for your account.");
+        }
+      } catch (e) {
+        setError("Failed to load organization.");
+      } finally {
+        setPageLoading(false);
+      }
+    };
+
+    fetchOrganization();
+  }, []);
+
+  const handleInvite = async () => {
     setError("");
     setSuccess("");
 
-    if (!username.trim() || !email.trim()) {
-      setError("Please fill all required fields.");
+    if (!email.trim()) {
+      setError("Please enter an email address.");
       return;
     }
 
-    if (password.length < 8) {
-      setError("Password must contain at least 8 characters");
-      return;
-    }
-
-    if (password !== confirmPassword) {
-      setError("password and confirm password not match");
+    if (!organizationId) {
+      setError("Organization not found.");
       return;
     }
 
     setLoading(true);
+
     try {
-      await createEmployee(username, email, password);
-      setSuccess("created successfully");
-      setConfirmPassword("");
-      setPassword("");
+      const response = await inviteOrganizationMember(
+        organizationId,
+        email.trim().toLowerCase()
+      );
+
+      setSuccess(`Invitation created successfully for ${email}.`);
       setEmail("");
-      setUsername("");
-    } catch (e) {
-      setError("error while api call");
+
+      console.log("Invitation response:", response);
+    } catch (e: any) {
+      console.error("Invitation failed:", e);
+
+      const responseData = e.response?.data;
+
+      if (responseData) {
+        if (typeof responseData === "string") {
+          setError(responseData);
+        } else if (responseData.detail) {
+          setError(responseData.detail);
+        } else {
+          setError(JSON.stringify(responseData));
+        }
+      } else {
+        setError("Failed to send invitation.");
+      }
     } finally {
       setLoading(false);
     }
   };
 
+  if (pageLoading) {
+    return <div className="ce-page">Loading organization...</div>;
+  }
+
   return (
     <div className="ce-page">
-      {/* Page Header */}
       <div className="ce-header">
         <div>
-          <h1 className="ce-title">Create Employee</h1>
+          <h1 className="ce-title">Invite Team Member</h1>
           <p className="ce-subtitle">
-            Add a new team member account to your workspace.
+            Invite someone to join your workspace.
           </p>
         </div>
 
@@ -68,89 +104,31 @@ const CreateEmployee: React.FC = () => {
         </button>
       </div>
 
-      {/* Form Card */}
       <section className="ce-card">
         <form
           className="ce-form"
           onSubmit={(e) => {
             e.preventDefault();
-            handleCreateEmployee();
+            handleInvite();
           }}
         >
-          <div className="ce-row-2">
-            <div className="ce-field">
-              <label htmlFor="ce-username" className="ce-label">
-                Username <span className="ce-required">*</span>
-              </label>
-              <input
-                id="ce-username"
-                type="text"
-                className="ce-input"
-                placeholder="e.g., alex_rivera"
-                value={username}
-                onChange={(e) => {
-                  setUsername(e.target.value);
-                  if (error) setError("");
-                }}
-                required
-              />
-            </div>
+          <div className="ce-field">
+            <label htmlFor="ce-email" className="ce-label">
+              Email <span className="ce-required">*</span>
+            </label>
 
-            <div className="ce-field">
-              <label htmlFor="ce-email" className="ce-label">
-                Email <span className="ce-required">*</span>
-              </label>
-              <input
-                id="ce-email"
-                type="email"
-                className="ce-input"
-                placeholder="e.g., alex@teamflow.com"
-                value={email}
-                onChange={(e) => {
-                  setEmail(e.target.value);
-                  if (error) setError("");
-                }}
-                required
-              />
-            </div>
-          </div>
-
-          <div className="ce-row-2">
-            <div className="ce-field">
-              <label htmlFor="ce-password" className="ce-label">
-                Password <span className="ce-required">*</span>
-              </label>
-              <input
-                id="ce-password"
-                type="password"
-                className="ce-input"
-                placeholder="Minimum 8 characters"
-                value={password}
-                onChange={(e) => {
-                  setPassword(e.target.value);
-                  if (error) setError("");
-                }}
-                required
-              />
-            </div>
-
-            <div className="ce-field">
-              <label htmlFor="ce-confirm-password" className="ce-label">
-                Confirm Password <span className="ce-required">*</span>
-              </label>
-              <input
-                id="ce-confirm-password"
-                type="password"
-                className="ce-input"
-                placeholder="Re-enter password"
-                value={confirmPassword}
-                onChange={(e) => {
-                  setConfirmPassword(e.target.value);
-                  if (error) setError("");
-                }}
-                required
-              />
-            </div>
+            <input
+              id="ce-email"
+              type="email"
+              className="ce-input"
+              placeholder="e.g., alex@teamflow.com"
+              value={email}
+              onChange={(e) => {
+                setEmail(e.target.value);
+                setError("");
+              }}
+              required
+            />
           </div>
 
           {error && (
@@ -177,10 +155,10 @@ const CreateEmployee: React.FC = () => {
 
             <button
               type="submit"
-              disabled={loading}
+              disabled={loading || !organizationId}
               className="ce-submit-btn"
             >
-              {loading ? "submiting" : "submit"}
+              {loading ? "Sending..." : "Send Invitation"}
             </button>
           </div>
         </form>
@@ -190,3 +168,4 @@ const CreateEmployee: React.FC = () => {
 };
 
 export default CreateEmployee;
+

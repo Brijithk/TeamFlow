@@ -93,6 +93,27 @@ class MyProjectsView(APIView):
 
         return Response(serializer.data)
 
+class ProjectDetailView(APIView):
+
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request, project_id):
+
+        project = get_object_or_404(
+            Project.objects.filter(
+                memberships__user=request.user
+            ).distinct(),
+            id=project_id
+        )
+
+        serializer = MyProjectSerializer(
+            project,
+            context={'request': request}
+        )
+
+        return Response(serializer.data)
+
+
 class ProjectMemberManagementView(APIView):
 
     permission_classes = [IsAuthenticated]
