@@ -26,7 +26,6 @@ class User(AbstractUser):
     )
 
     email = models.EmailField(unique=True)
-
     def __str__(self):
         return f"{self.username} - {self.role}"
 
@@ -132,3 +131,23 @@ class OrganizationInvitation(models.Model):
 
     def __str__(self):
         return f"{self.email} - {self.organization.name}"
+
+class EmployeeActivation(models.Model):
+    user = models.OneToOneField(
+        User,
+        on_delete=models.CASCADE,
+        related_name="activation"
+    )
+
+    token = models.UUIDField(
+        default=uuid.uuid4,
+        unique=True,
+        editable=False
+    )
+
+    expires_at = models.DateTimeField()
+
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    def __str__(self):
+        return f"Activation for {self.user.email}"

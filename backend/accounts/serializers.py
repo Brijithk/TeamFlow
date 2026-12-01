@@ -3,11 +3,13 @@ from .models import (
     Organization,
     OrganizationInvitation,
     OrganizationMembership,
-    User
+    User,
+    EmployeeActivation
 )
 from django.db import transaction
 from django.utils.text import slugify
-
+from datetime import timedelta
+from django.utils import timezone
 
 class RegisterSerializer(serializers.ModelSerializer):
 
@@ -76,26 +78,45 @@ class EmployeeListSerializer(serializers.ModelSerializer):
 
 
 class CreateEmployeeSerializer(serializers.ModelSerializer):
-
-    password=serializers.CharField(
-      write_only=True,
-      min_length=8
-    )
-
-
     class Meta:
-      model=User
-      fields=['id','username','email','password']
-      read_only_fields=['id']
-    def create(self,validated_data):
-            user=User.objects.create_user(
-                username=validated_data['username'],
-                email=validated_data['email'],
-                password=validated_data['password'],
-                role=User.Role.EMPLOYEE,
-                team_lead=self.context['request'].user
+        model = User
+        fields = ['id', 'username', 'email']
+        read_only_fields = ['id']
+
+    @transaction.atomic
+    def create(self, validated_data):
+        admin = self.context['request'].user
+
+        organization_membership = OrganizationMembership.objects.filter(
+            user=admin,
+            role=OrganizationMembership.Role.ADMIN
+        ).first()
+
+        if not organization_membership:
+            raise serializers.ValidationError(
+                "You don't have an organization to add employees to."
             )
-            return user
+
+        user = User.objects.create_user(
+            username=validated_data['username'],
+            email=validated_data['email'],
+            role=User.Role.EMPLOYEE,
+            team_lead=admin,
+            is_active=False
+        )
+
+        OrganizationMembership.objects.create(
+            organization=organization_membership.organization,
+            user=user,
+            role=OrganizationMembership.Role.MEMBER
+        )
+
+        EmployeeActivation.objects.create(
+            user=user,
+            expires_at=timezone.now() + timedelta(days=1)
+        )
+
+        return user
 
 class OrganizationSerializer(serializers.ModelSerializer):
 
