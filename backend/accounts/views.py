@@ -21,21 +21,140 @@ from rest_framework.exceptions import PermissionDenied, ValidationError
 from .models import (
     Organization,
     OrganizationMembership,
-    OrganizationInvitation
+    OrganizationInvitation,
+    EmployeeActivation,
 )
 from django.utils.text import slugify
 from django.contrib.auth import get_user_model
 from accounts.serializers import OrganizationMemberSearchSerializer
+from .serializers import ActivateEmployeeSerializer
+
+
 class RegisterAPIView(generics.CreateAPIView):
     serializer_class = RegisterSerializer
     permission_classes = [AllowAny]
 
 class EmployeeListAPIView(generics.ListAPIView):
     serializer_class = EmployeeListSerializer
-    permission_classes = [IsAuthenticated,IsTeamLead]
+    permission_classes = [IsAuthenticated]
+
     def get_queryset(self):
-        return User.objects.filter(role=User.Role.EMPLOYEE,team_lead=self.request.user)
-      
+        organization_ids = OrganizationMembership.objects.filter(
+            user=self.request.user,
+            role=OrganizationMembership.Role.ADMIN
+        ).values_list("organization_id", flat=True)
+
+        return User.objects.filter(
+            organization_memberships__organization_id__in=organization_ids,
+            organization_memberships__role=OrganizationMembership.Role.MEMBER,
+            role=User.Role.EMPLOYEE
+        ).distinct()    
+
+class DeactivateEmployeeAPIView(APIView):
+
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request, employee_id):
+
+        organization_ids = OrganizationMembership.objects.filter(
+            user=request.user,
+            role=OrganizationMembership.Role.ADMIN
+        ).values_list("organization_id", flat=True)
+
+        employee = get_object_or_404(
+            User,
+            id=employee_id,
+            role=User.Role.EMPLOYEE,
+            organization_memberships__organization_id__in=organization_ids,
+            organization_memberships__role=OrganizationMembership.Role.MEMBER
+        )
+
+        if not employee.is_active:
+            return Response(
+                {"message": "Employee account is already inactive."},
+                status=status.HTTP_400_BAD_REQUEST
+            )
+
+        employee.is_active = False
+        employee.save(update_fields=["is_active"])
+
+        return Response(
+            {
+                "success": True,
+                "message": "Employee account deactivated successfully."
+            },
+            status=status.HTTP_200_OK
+        )
+
+class ReactivateEmployeeAPIView(APIView):
+
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request, employee_id):
+
+        organization_ids = OrganizationMembership.objects.filter(
+            user=request.user,
+            role=OrganizationMembership.Role.ADMIN
+        ).values_list("organization_id", flat=True)
+
+        employee = get_object_or_404(
+            User,
+            id=employee_id,
+            role=User.Role.EMPLOYEE,
+            organization_memberships__organization_id__in=organization_ids,
+            organization_memberships__role=OrganizationMembership.Role.MEMBER
+        )
+
+        if employee.is_active:
+            return Response(
+                {"message": "Employee account is already active."},
+                status=status.HTTP_400_BAD_REQUEST
+            )
+
+        if EmployeeActivation.objects.filter(user=employee).exists():
+            return Response(
+                {"message": "Employee has not activated their account yet."},
+                status=status.HTTP_400_BAD_REQUEST
+            )
+
+        employee.is_active = True
+        employee.save(update_fields=["is_active"])
+
+        return Response(
+            {
+                "success": True,
+                "message": "Employee account reactivated successfully."
+            },
+            status=status.HTTP_200_OK
+        )
+
+class RemoveEmployeeAPIView(APIView):
+
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request, employee_id):
+
+        organization_ids = OrganizationMembership.objects.filter(
+            user=request.user,
+            role=OrganizationMembership.Role.ADMIN
+        ).values_list("organization_id", flat=True)
+
+        employee_membership = get_object_or_404(
+            OrganizationMembership,
+            user_id=employee_id,
+            organization_id__in=organization_ids,
+            role=OrganizationMembership.Role.MEMBER
+        )
+
+        employee_membership.delete()
+
+        return Response(
+            {
+                "success": True,
+                "message": "Employee removed from workspace successfully."
+            },
+            status=status.HTTP_200_OK
+        )
 
 class LogoutAPIView(APIView):
       permission_classes=[IsAuthenticated]
@@ -310,3 +429,20 @@ class OrganizationMemberSearchView(APIView):
         print("Matching users:", list(users.values("id", "username", "email")))
         serializer = OrganizationMemberSearchSerializer(users, many=True)
         return Response(serializer.data)
+
+class ActivateEmployeeAPIView(generics.GenericAPIView):
+    serializer_class = ActivateEmployeeSerializer
+    permission_classes = [AllowAny]
+
+    def post(self, request):
+        serializer = self.get_serializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        serializer.save()
+
+        return Response(
+            {
+                "success": True,
+                "message": "Account activated successfully."
+            },
+            status=status.HTTP_200_OK
+        )

@@ -5,7 +5,11 @@ from .views import (
     OrganizationCreateView,
     MyOrganizationsView,
     OrganizationInviteView,
-    AcceptOrganizationInvitationView
+    AcceptOrganizationInvitationView,
+    ActivateEmployeeAPIView,
+    DeactivateEmployeeAPIView,
+    ReactivateEmployeeAPIView,
+    RemoveEmployeeAPIView
 )
 from .views import OrganizationMemberSearchView
 urlpatterns = [
@@ -40,5 +44,25 @@ urlpatterns = [
     "organization-members/search/",
     OrganizationMemberSearchView.as_view(),
     name="organization-member-search",
+),
+path(
+    "activate-account/",
+    ActivateEmployeeAPIView.as_view(),
+    name="activate-account"
+),
+path(
+    "employees/<int:employee_id>/deactivate/",
+    DeactivateEmployeeAPIView.as_view(),
+    name="deactivate-employee"
+),
+path(
+    "employees/<int:employee_id>/reactivate/",
+    ReactivateEmployeeAPIView.as_view(),
+    name="reactivate-employee"
+),
+path(
+    "employees/<int:employee_id>/remove/",
+    RemoveEmployeeAPIView.as_view(),
+    name="remove-employee"
 ),
 ]

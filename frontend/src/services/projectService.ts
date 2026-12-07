@@ -81,3 +81,14 @@ export const searchOrganizationMembers = async (search: string) => {
 
   return response.data;
 };
+
+export const removeProjectMember = async (
+  projectId: number,
+  membershipId: number
+) => {
+  const response = await api.delete(
+    `/api/${projectId}/members/${membershipId}/remove/`
+  );
+
+  return response.data;
+};

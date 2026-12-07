@@ -23,7 +23,29 @@ export const registerUser= async(username:string,email:string,password:string)=>
      return response.data
 }
 
-export const createEmployee=async(username:string,email:string,password:string)=>{
-     const response=await api.post("/api/accounts/team-members/create/",{username,email,password})
-     return response.data
-}
+export const createEmployee = async (
+  username: string,
+  email: string
+) => {
+  const response = await api.post("/api/accounts/team-members/create/", {
+    username,
+    email,
+  });
+
+  return response.data;
+};
+
+export const activateEmployee = async (
+  token: string,
+  password: string
+) => {
+  const response = await api.post(
+    "/api/accounts/activate-account/",
+    {
+      token,
+      password,
+    }
+  );
+
+  return response.data;
+};

@@ -66,7 +66,7 @@ class MyProjectSerializer(serializers.ModelSerializer):
 
 class ProjectMembershipSerializer(serializers.ModelSerializer):
 
-    username = serializers.CharField(
+    username = serializers.CharField( 
         source='user.username',
         read_only=True
     )

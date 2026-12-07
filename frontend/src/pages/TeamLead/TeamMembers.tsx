@@ -1,15 +1,29 @@
 import React, { useState, useEffect } from "react";
 import { useNavigate } from "react-router";
 import type { Employee } from "../../types/employee";
-import { getEmployees } from "../../services/employeeService";
+import { getEmployees, deactivateEmployee ,reactivateEmployee ,removeEmployee } from "../../services/employeeService";
 import "./TeamMembers.css";
 
 const TeamMembers: React.FC = () => {
   const [employeeList, setEmployeeList] = useState<Employee[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
   const [error, setError] = useState<string>("");
+  const [deactivatingId, setDeactivatingId] = useState<number | null>(null);
   const navigate = useNavigate();
+  const handleReactivate = async (employeeId: number) => {
+  try {
+    setDeactivatingId(employeeId);
+    setError("");
 
+    await reactivateEmployee(employeeId);
+    await fetchEmployees();
+  } catch (e) {
+    console.error(e);
+    setError("Failed to reactivate employee.");
+  } finally {
+    setDeactivatingId(null);
+  }
+};
   const fetchEmployees = async () => {
     try {
       setError("");
@@ -23,6 +37,50 @@ const TeamMembers: React.FC = () => {
       setLoading(false);
     }
   };
+
+const handleRemove = async (employeeId: number) => {
+  const confirmed = window.confirm(
+    "Are you sure you want to remove this employee from the workspace? Their historical tasks, comments, and activity records will be preserved."
+  );
+
+  if (!confirmed) return;
+
+  try {
+    setDeactivatingId(employeeId);
+    setError("");
+
+    await removeEmployee(employeeId);
+    await fetchEmployees();
+  } catch (e) {
+    console.error(e);
+    setError("Failed to remove employee.");
+  } finally {
+    setDeactivatingId(null);
+  }
+};
+
+const handleDeactivate = async (employeeId: number) => {
+  const confirmed = window.confirm(
+    "Are you sure you want to deactivate this employee?"
+  );
+
+  if (!confirmed) return;
+
+  try {
+    setDeactivatingId(employeeId);
+    setError("");
+
+    await deactivateEmployee(employeeId);
+
+    await fetchEmployees();
+  } catch (e) {
+    console.error(e);
+    setError("Failed to deactivate employee.");
+  } finally {
+    setDeactivatingId(null);
+  }
+};
+
 
   useEffect(() => {
     fetchEmployees();
@@ -84,6 +142,8 @@ const TeamMembers: React.FC = () => {
                 <tr>
                   <th>Username</th>
                   <th>Email</th>
+                  <th>Account Status</th>
+                  <th>Actions</th>
                 </tr>
               </thead>
               <tbody>
@@ -101,6 +161,38 @@ const TeamMembers: React.FC = () => {
                         </div>
                       </td>
                       <td className="tm-email-cell">{emp.email}</td>
+                      <td>
+                <span className={`tm-status tm-status-${emp.account_status.toLowerCase()}`}>
+                  {emp.account_status.replace("_", " ")}
+                </span>
+              </td>
+              <td>
+  {emp.account_status === "ACTIVE" && (
+    <button
+      type="button"
+      disabled={deactivatingId === emp.id}
+      onClick={() => handleDeactivate(emp.id)}
+    >
+      {deactivatingId === emp.id ? "Deactivating..." : "Deactivate"}
+    </button>
+  )}
+  {emp.account_status === "DEACTIVATED" && (
+  <button
+    type="button"
+    disabled={deactivatingId === emp.id}
+    onClick={() => handleReactivate(emp.id)}
+  >
+    {deactivatingId === emp.id ? "Processing..." : "Reactivate"}
+  </button>
+)}
+<button
+  type="button"
+  disabled={deactivatingId === emp.id}
+  onClick={() => handleRemove(emp.id)}
+>
+  {deactivatingId === emp.id ? "Processing..." : "Remove"}
+</button>
+</td>
                     </tr>
                   );
                 })}

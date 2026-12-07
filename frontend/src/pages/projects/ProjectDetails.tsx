@@ -1,15 +1,18 @@
 import { useEffect, useState } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import { ArrowLeft, FolderKanban, Users } from "lucide-react";
-import { addProjectMember } from "../../services/projectService";
-import { getProjectDetails } from "../../services/projectService";
+import {
+  addProjectMember,
+  getProjectDetails,
+  getProjectMembers,
+  searchOrganizationMembers,
+  removeProjectMember,
+} from "../../services/projectService";
+
 import type { Project } from "../../types/project";
-import { getProjectMembers } from "../../services/projectService";
 
 import "./ProjectDetails.css";
-import {
-  searchOrganizationMembers
-} from "../../services/projectService";
+
 
 import type {
   ProjectMember,
@@ -26,10 +29,40 @@ const [memberMessage, setMemberMessage] = useState("");
   const [error, setError] = useState("");
   const [members, setMembers] = useState<ProjectMember[]>([]);
   const [searchTerm, setSearchTerm] = useState("");
+  const [removingMemberId, setRemovingMemberId] = useState<number | null>(null);
 const [searchResults, setSearchResults] = useState<OrganizationMember[]>([]);
 const [selectedUserId, setSelectedUserId] = useState<number | null>(null);
 const [searching, setSearching] = useState(false);
 const [membersLoading, setMembersLoading] = useState(true);
+const handleRemoveMember = async (membershipId: number) => {
+  if (!id) return;
+
+  const confirmed = window.confirm(
+    "Are you sure you want to remove this member from the project?"
+  );
+
+  if (!confirmed) return;
+
+  try {
+    setRemovingMemberId(membershipId);
+
+    await removeProjectMember(Number(id), membershipId);
+
+    const updatedMembers = await getProjectMembers(Number(id));
+    setMembers(updatedMembers);
+
+  }
+ catch (error: any) {
+  console.error("Remove member error:", error);
+  console.error("Response data:", error.response?.data);
+  console.error("Status code:", error.response?.status);
+
+  setMemberMessage("Unable to remove project member.");
+}
+  finally {
+    setRemovingMemberId(null);
+  }
+};
    const handleAddMember = async (e: React.FormEvent) => {
   e.preventDefault();
 
@@ -247,6 +280,17 @@ setMembers(membersData);
           <span className="project-member-role">
             {member.role.replace(/_/g, " ")}
           </span>
+
+{project.role === "MANAGER" && (
+  <button
+    type="button"
+    disabled={removingMemberId === member.id}
+    onClick={() => handleRemoveMember(member.id)}
+  >
+    {removingMemberId === member.id ? "Removing..." : "Remove"}
+  </button>
+)}
+
         </div>
       ))}
     </div>

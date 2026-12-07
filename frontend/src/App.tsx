@@ -15,6 +15,8 @@ import TeamMembers from './pages/TeamLead/TeamMembers';
 import CreateEmployee from './pages/TeamLead/CreateEmployee';
 import WorkspaceDashboard from './pages/dashboard/WorkspaceDashboard';
 import ProjectDetails from './pages/projects/ProjectDetails';
+import ActivateAccount from './pages/auth/ActivateAccount';
+
 
 function App() {
 
@@ -24,6 +26,11 @@ function App() {
   <Routes>
       <Route path="/login" element={<LoginPage />} />
        <Route path="/register" element={<RegisterPage />} />
+       <Route
+  path="/activate-account/:token/"
+  element={<ActivateAccount />}
+/>
+
   <Route element={<ProtectedRoute />}>
 
     <Route path="/dashboard" element={<DashboardLayout />}>
@@ -51,7 +58,7 @@ function App() {
 </Route>
 
      <Route path='history' element={<TaskHistory />}/>
-   
+     
    
 
   

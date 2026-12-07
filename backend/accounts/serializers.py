@@ -10,6 +10,7 @@ from django.db import transaction
 from django.utils.text import slugify
 from datetime import timedelta
 from django.utils import timezone
+from .utils import send_employee_activation_email
 
 class RegisterSerializer(serializers.ModelSerializer):
 
@@ -71,10 +72,27 @@ class RegisterSerializer(serializers.ModelSerializer):
 
 
 class EmployeeListSerializer(serializers.ModelSerializer):
-  class Meta:
-    model= User
-    fields=['id','username','email']
-    read_only_fields=['id','username','email']
+
+    account_status = serializers.SerializerMethodField()
+
+    class Meta:
+        model = User
+        fields = [
+            'id',
+            'username',
+            'email',
+            'account_status'
+        ]
+
+    def get_account_status(self, obj):
+
+        if obj.is_active:
+            return "ACTIVE"
+
+        if EmployeeActivation.objects.filter(user=obj).exists():
+            return "PENDING_ACTIVATION"
+
+        return "DEACTIVATED"
 
 
 class CreateEmployeeSerializer(serializers.ModelSerializer):
@@ -111,10 +129,54 @@ class CreateEmployeeSerializer(serializers.ModelSerializer):
             role=OrganizationMembership.Role.MEMBER
         )
 
-        EmployeeActivation.objects.create(
+        activation = EmployeeActivation.objects.create(
             user=user,
             expires_at=timezone.now() + timedelta(days=1)
         )
+
+        send_employee_activation_email(user, activation)
+
+        return user
+
+class ActivateEmployeeSerializer(serializers.Serializer):
+    token = serializers.UUIDField()
+    password = serializers.CharField(
+        write_only=True,
+        min_length=8
+    )
+
+    def validate(self, attrs):
+        try:
+            activation = EmployeeActivation.objects.select_related(
+                "user"
+            ).get(token=attrs["token"])
+        except EmployeeActivation.DoesNotExist:
+            raise serializers.ValidationError(
+                "Invalid activation link."
+            )
+
+        if activation.expires_at <= timezone.now():
+            raise serializers.ValidationError(
+                "This activation link has expired."
+            )
+
+        if activation.user.is_active:
+            raise serializers.ValidationError(
+                "This account is already activated."
+            )
+
+        attrs["activation"] = activation
+        return attrs
+
+    def save(self):
+        activation = self.validated_data["activation"]
+        user = activation.user
+
+        user.set_password(self.validated_data["password"])
+        user.is_active = True
+        user.save(update_fields=["password", "is_active"])
+
+        activation.delete()
 
         return user
 
