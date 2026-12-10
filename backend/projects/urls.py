@@ -7,6 +7,7 @@ from .views import (
     ProjectMemberManagementView,
     ProjectMemberRoleUpdateView,
     ProjectMemberRemoveView,
+     ProjectManagerTransferView,
 )
 urlpatterns = [
     path(
@@ -40,5 +41,10 @@ path(
     'projects/<int:project_id>/',
     ProjectDetailView.as_view(),
     name='project-detail'
+),
+path(
+    'projects/<int:project_id>/transfer-manager/',
+    ProjectManagerTransferView.as_view(),
+    name='project-manager-transfer'
 ),
 ]

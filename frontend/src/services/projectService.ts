@@ -92,3 +92,31 @@ export const removeProjectMember = async (
 
   return response.data;
 };
+
+export const updateProjectMemberRole = async (
+  projectId: number,
+  membershipId: number,
+  role: "MEMBER" | "REVIEWER"
+) => {
+  const response = await api.patch(
+    `/api/${projectId}/members/${membershipId}/role/`,
+    { role }
+  );
+
+  return response.data;
+};
+
+
+export const transferProjectManager = async (
+  projectId: number,
+  newManagerId: number
+) => {
+  const response = await api.post(
+    `/api/projects/${projectId}/transfer-manager/`,
+    {
+      new_manager_id: newManagerId,
+    }
+  );
+
+  return response.data;
+};

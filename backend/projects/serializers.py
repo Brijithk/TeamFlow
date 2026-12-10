@@ -40,6 +40,7 @@ class ProjectSerializer(serializers.ModelSerializer):
 class MyProjectSerializer(serializers.ModelSerializer):
 
     role = serializers.SerializerMethodField()
+    is_organization_admin = serializers.SerializerMethodField()
 
     class Meta:
         model = Project
@@ -51,8 +52,18 @@ class MyProjectSerializer(serializers.ModelSerializer):
             'description',
             'status',
             'role',
+            'is_organization_admin',
+
             'created_at'
         ]
+    def get_is_organization_admin(self, obj):
+        user = self.context['request'].user
+
+        return OrganizationMembership.objects.filter(
+            organization=obj.organization,
+            user=user,
+            role=OrganizationMembership.Role.ADMIN
+        ).exists()
 
     def get_role(self, obj):
         user = self.context['request'].user

@@ -7,6 +7,8 @@ import {
   getProjectMembers,
   searchOrganizationMembers,
   removeProjectMember,
+  updateProjectMemberRole,
+  transferProjectManager,
 } from "../../services/projectService";
 
 import type { Project } from "../../types/project";
@@ -63,6 +65,57 @@ const handleRemoveMember = async (membershipId: number) => {
     setRemovingMemberId(null);
   }
 };
+
+const handleRoleChange = async (
+  membershipId: number,
+  role: "MEMBER" | "REVIEWER"
+) => {
+  if (!id) return;
+
+  try {
+    setMemberMessage("");
+
+    await updateProjectMemberRole(
+      Number(id),
+      membershipId,
+      role
+    );
+
+    const updatedMembers = await getProjectMembers(Number(id));
+    setMembers(updatedMembers);
+
+    setMemberMessage("Member role updated successfully!");
+  } catch (error) {
+    console.error("Unable to update member role:", error);
+    setMemberMessage("Unable to update member role.");
+  }
+};
+const handleTransferManager = async (newManagerId: number) => {
+  if (!id) return;
+
+  const confirmed = window.confirm(
+    "Are you sure you want to transfer project management to this member?"
+  );
+
+  if (!confirmed) return;
+
+  try {
+    setMemberMessage("");
+
+    await transferProjectManager(Number(id), newManagerId);
+
+    const updatedMembers = await getProjectMembers(Number(id));
+    setMembers(updatedMembers);
+
+    setMemberMessage("Project manager transferred successfully!");
+  } catch (error: any) {
+    console.error("Failed to transfer project manager:", error);
+    console.error("Response:", error.response?.data);
+
+    setMemberMessage("Unable to transfer project manager.");
+  }
+};
+
    const handleAddMember = async (e: React.FormEvent) => {
   e.preventDefault();
 
@@ -280,16 +333,40 @@ setMembers(membersData);
           <span className="project-member-role">
             {member.role.replace(/_/g, " ")}
           </span>
-
-{project.role === "MANAGER" && (
-  <button
-    type="button"
-    disabled={removingMemberId === member.id}
-    onClick={() => handleRemoveMember(member.id)}
-  >
-    {removingMemberId === member.id ? "Removing..." : "Remove"}
-  </button>
-)}
+          {project.is_organization_admin &&
+  member.role !== "MANAGER" && (
+    <button
+      type="button"
+      onClick={() => handleTransferManager(member.user)}
+    >
+      Transfer Manager
+    </button>
+  )}
+{project.role === "MANAGER" &&
+  member.role !== "MANAGER" && (
+    <select
+      value={member.role}
+      onChange={(e) =>
+        handleRoleChange(
+          member.id,
+          e.target.value as "MEMBER" | "REVIEWER"
+        )
+      }
+    >
+      <option value="MEMBER">Team Member</option>
+      <option value="REVIEWER">Reviewer</option>
+    </select>
+  )}
+{project.role === "MANAGER" &&
+  member.role !== "MANAGER" && (
+    <button
+      type="button"
+      disabled={removingMemberId === member.id}
+      onClick={() => handleRemoveMember(member.id)}
+    >
+      {removingMemberId === member.id ? "Removing..." : "Remove"}
+    </button>
+  )}
 
         </div>
       ))}

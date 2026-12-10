@@ -283,3 +283,74 @@ class ProjectMemberRemoveView(APIView):
             {"message": "Project member removed successfully."},
             status=200
         )
+
+class ProjectManagerTransferView(APIView):
+
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request, project_id):
+
+        with transaction.atomic():
+
+            project = get_object_or_404(
+                Project.objects.select_for_update(),
+                id=project_id
+            )
+
+            # Only an Organization Admin can transfer management.
+            is_admin = OrganizationMembership.objects.filter(
+                organization=project.organization,
+                user=request.user,
+                role=OrganizationMembership.Role.ADMIN
+            ).exists()
+
+            if not is_admin:
+                raise PermissionDenied(
+                    "Only organization admins can transfer project management."
+                )
+
+            new_manager_id = request.data.get("new_manager_id")
+
+            if not new_manager_id:
+                raise ValidationError(
+                    {"new_manager_id": "New manager ID is required."}
+                )
+
+            new_manager = ProjectMembership.objects.filter(
+                project=project,
+                user_id=new_manager_id
+            ).first()
+
+            if not new_manager:
+                raise ValidationError(
+                    "The selected user must already be a project member."
+                )
+
+            current_manager = ProjectMembership.objects.filter(
+                project=project,
+                role=ProjectMembership.Role.MANAGER
+            ).first()
+
+            if not current_manager:
+                raise ValidationError(
+                    "This project has no current manager."
+                )
+
+            if current_manager.id == new_manager.id:
+                raise ValidationError(
+                    "This user is already the project manager."
+                )
+
+            current_manager.role = ProjectMembership.Role.MEMBER
+            current_manager.save(update_fields=["role"])
+
+            new_manager.role = ProjectMembership.Role.MANAGER
+            new_manager.save(update_fields=["role"])
+
+        return Response(
+            {
+                "success": True,
+                "message": "Project manager transferred successfully."
+            },
+            status=status.HTTP_200_OK
+        )

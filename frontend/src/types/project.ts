@@ -6,4 +6,5 @@ export interface Project {
     description: string;
     status: "PLANNING" | "ACTIVE" | "ON_HOLD" | "COMPLETED" | "CANCELLED";
     role: "MANAGER" | "MEMBER" | "REVIEWER";
+    is_organization_admin: boolean;
 }
