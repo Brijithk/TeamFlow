@@ -120,3 +120,16 @@ export const transferProjectManager = async (
 
   return response.data;
 };
+
+
+export const updateProjectStatus = async (
+  projectId: number,
+  status: "PLANNING" | "ACTIVE" | "ON_HOLD" | "COMPLETED" | "CANCELLED"
+) => {
+  const response = await api.patch(
+    `/api/projects/${projectId}/status/`,
+    { status }
+  );
+
+  return response.data;
+};

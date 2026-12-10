@@ -152,3 +152,10 @@ class ProjectMemberRoleSerializer(serializers.ModelSerializer):
             )
 
         return value
+
+
+class ProjectStatusUpdateSerializer(serializers.ModelSerializer):
+
+    class Meta:
+        model = Project
+        fields = ['status']

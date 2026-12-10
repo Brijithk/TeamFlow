@@ -9,6 +9,7 @@ import {
   removeProjectMember,
   updateProjectMemberRole,
   transferProjectManager,
+    updateProjectStatus,
 } from "../../services/projectService";
 
 import type { Project } from "../../types/project";
@@ -36,6 +37,26 @@ const [searchResults, setSearchResults] = useState<OrganizationMember[]>([]);
 const [selectedUserId, setSelectedUserId] = useState<number | null>(null);
 const [searching, setSearching] = useState(false);
 const [membersLoading, setMembersLoading] = useState(true);
+
+const handleStatusChange = async (
+  newStatus: Project["status"]
+) => {
+  if (!id) return;
+
+  try {
+    const response = await updateProjectStatus(
+      Number(id),
+      newStatus
+    );
+
+    setProject((prev) =>
+      prev ? { ...prev, status: response.status } : prev
+    );
+  } catch (error) {
+    console.error("Failed to update project status:", error);
+  }
+};
+
 const handleRemoveMember = async (membershipId: number) => {
   if (!id) return;
 
@@ -242,10 +263,29 @@ setMembers(membersData);
       </div>
 
       <div className="project-details-info">
-        <div>
-          <span>Status</span>
-          <strong>{project.status.replace(/_/g, " ")}</strong>
-        </div>
+       <div>
+  <span>Status</span>
+
+  {(
+    project.is_organization_admin ||
+    project.role === "MANAGER"
+  ) ? (
+    <select
+      value={project.status}
+      onChange={(e) =>
+        handleStatusChange(e.target.value as Project["status"])
+      }
+    >
+      <option value="PLANNING">Planning</option>
+      <option value="ACTIVE">Active</option>
+      <option value="ON_HOLD">On Hold</option>
+      <option value="COMPLETED">Completed</option>
+      <option value="CANCELLED">Cancelled</option>
+    </select>
+  ) : (
+    <strong>{project.status.replace(/_/g, " ")}</strong>
+  )}
+</div>
 
         <div>
           <span>Your Role</span>

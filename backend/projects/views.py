@@ -10,8 +10,13 @@ from rest_framework.exceptions import PermissionDenied, ValidationError
 
 from accounts.models import Organization, OrganizationMembership
 from .models import Project, ProjectMembership
-from .serializers import ProjectMemberRoleSerializer,ProjectSerializer ,MyProjectSerializer , ProjectMembershipSerializer
-
+from .serializers import (
+    ProjectMemberRoleSerializer,
+    ProjectSerializer,
+    MyProjectSerializer,
+    ProjectMembershipSerializer,
+    ProjectStatusUpdateSerializer,
+)
 
 class ProjectCreateView(APIView):
 
@@ -351,6 +356,52 @@ class ProjectManagerTransferView(APIView):
             {
                 "success": True,
                 "message": "Project manager transferred successfully."
+            },
+            status=status.HTTP_200_OK
+        )
+
+class ProjectStatusUpdateView(APIView):
+
+    permission_classes = [IsAuthenticated]
+
+    def patch(self, request, project_id):
+
+        project = get_object_or_404(
+            Project,
+            id=project_id
+        )
+
+        is_admin = OrganizationMembership.objects.filter(
+            organization=project.organization,
+            user=request.user,
+            role=OrganizationMembership.Role.ADMIN
+        ).exists()
+
+        is_manager = ProjectMembership.objects.filter(
+            project=project,
+            user=request.user,
+            role=ProjectMembership.Role.MANAGER
+        ).exists()
+
+        if not is_admin and not is_manager:
+            raise PermissionDenied(
+                "Only organization admins or project managers can update project status."
+            )
+
+        serializer = ProjectStatusUpdateSerializer(
+            project,
+            data=request.data,
+            partial=True
+        )
+
+        serializer.is_valid(raise_exception=True)
+        serializer.save()
+
+        return Response(
+            {
+                "success": True,
+                "message": "Project status updated successfully.",
+                "status": project.status
             },
             status=status.HTTP_200_OK
         )
